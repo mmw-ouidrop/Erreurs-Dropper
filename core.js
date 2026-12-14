@@ -95,6 +95,17 @@ function stableStringify(v) {
   return JSON.stringify(v);
 }
 
+// Empreinte du CONTENU de la base. On ignore volontairement `meta`
+// (le script GAS y met `generatedAt`, une date qui change à chaque appel :
+// la comparer ferait croire à une mise à jour à chaque chargement).
+function dbFingerprint(d) {
+  return stableStringify({
+    automate: d.automate || [],
+    lexium: d.lexium || [],
+    liens: d.liens || [],
+  });
+}
+
 async function fetchFromGAS() {
   const resp = await fetch(OD.GAS_URL + '?action=getData');
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -114,7 +125,7 @@ function syncFromCloud({ silent = false } = {}) {
     try {
       const remote = await fetchFromGAS();
       const local = readLocalDB();
-      const changed = !local || stableStringify(local) !== stableStringify(remote);
+      const changed = !local || dbFingerprint(local) !== dbFingerprint(remote);
 
       if (changed) localStorage.setItem(OD.CACHE_KEY, JSON.stringify(remote));
       localStorage.setItem(OD.CACHE_TS_KEY, Date.now().toString());
