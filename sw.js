@@ -5,7 +5,7 @@
  *             Offline fallback sur la page login.html
  */
 
-const CACHE_NAME = 'ouidrop-v1';
+const CACHE_NAME = 'ouidrop-v2';
 const OFFLINE_PAGE = './login.html';
 
 // Assets à mettre en cache immédiatement à l'installation
@@ -27,6 +27,7 @@ const PRECACHE_ASSETS = [
   './favicon/apple-touch-icon.png',
   './favicon/android-chrome-192x192.png',
   './favicon/android-chrome-512x512.png',
+  './assets/icons/logout.png',
 ];
 
 // ── Installation ──────────────────────────────────

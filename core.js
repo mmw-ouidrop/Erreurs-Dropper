@@ -15,7 +15,6 @@ const OD = {
   // Cache BDD
   CACHE_KEY: 'od_db_cache',
   CACHE_TS_KEY: 'od_db_ts',
-  CACHE_TTL: 1000 * 60 * 60 * 24 * 7,  // 7 jours
 
   // Local user data
   HISTORY_KEY: 'od_history',
@@ -53,29 +52,105 @@ function logout() {
 }
 
 // ─── DATABASE CACHE ────────────────────────────────────────────────────
+// Stratégie « local d'abord » :
+//  1. Si des données locales existent → on les renvoie IMMÉDIATEMENT
+//     et on lance la synchronisation cloud en arrière-plan.
+//  2. Sinon (premier lancement) → on attend le cloud.
+//  3. forceRefresh (bouton Actualiser) → on attend le cloud.
 async function getDB(forceRefresh = false) {
-  const ts = parseInt(localStorage.getItem(OD.CACHE_TS_KEY) || '0');
-  const age = Date.now() - ts;
-  const raw = localStorage.getItem(OD.CACHE_KEY);
-
-  if (!forceRefresh && raw && age < OD.CACHE_TTL) {
-    try { return JSON.parse(raw); } catch (e) { }
+  if (forceRefresh) {
+    return await syncFromCloud({ silent: true });
   }
 
-  // Fetch depuis Google Apps Script
-  return await fetchFromGAS();
+  const local = readLocalDB();
+  if (local) {
+    syncFromCloud();           // volontairement non attendu (arrière-plan)
+    return local;
+  }
+  return await syncFromCloud({ silent: true });
+}
+
+function readLocalDB() {
+  try {
+    const raw = localStorage.getItem(OD.CACHE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    return isValidDB(data) ? data : null;
+  } catch (e) { return null; }
+}
+
+// Un échec côté GAS renvoie { error: … } avec un HTTP 200 : on refuse
+// d'écraser les données locales avec autre chose qu'une vraie base.
+function isValidDB(d) {
+  return !!d && Array.isArray(d.automate) && Array.isArray(d.lexium);
+}
+
+// JSON.stringify indépendant de l'ordre des clés (comparaison fiable)
+function stableStringify(v) {
+  if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
+  if (v && typeof v === 'object') {
+    return '{' + Object.keys(v).sort()
+      .map(k => JSON.stringify(k) + ':' + stableStringify(v[k])).join(',') + '}';
+  }
+  return JSON.stringify(v);
 }
 
 async function fetchFromGAS() {
-  const url = OD.GAS_URL + '?action=getData';
-  const resp = await fetch(url);
+  const resp = await fetch(OD.GAS_URL + '?action=getData');
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const data = await resp.json();
-
-  // Stocker en cache
-  localStorage.setItem(OD.CACHE_KEY, JSON.stringify(data));
-  localStorage.setItem(OD.CACHE_TS_KEY, Date.now().toString());
+  if (!isValidDB(data)) throw new Error(data?.error || 'Réponse GAS invalide');
   return data;
+}
+
+let _syncPromise = null;
+
+// Récupère le cloud, compare avec le local, écrase si différent.
+// Émet l'évènement « od:dbsync » ({ changed, data }) à chaque réussite.
+// silent = true : pas de popup (appel explicite de l'utilisateur ou 1er chargement).
+function syncFromCloud({ silent = false } = {}) {
+  if (_syncPromise) return _syncPromise;          // une seule requête à la fois
+  _syncPromise = (async () => {
+    try {
+      const remote = await fetchFromGAS();
+      const local = readLocalDB();
+      const changed = !local || stableStringify(local) !== stableStringify(remote);
+
+      if (changed) localStorage.setItem(OD.CACHE_KEY, JSON.stringify(remote));
+      localStorage.setItem(OD.CACHE_TS_KEY, Date.now().toString());
+
+      window.dispatchEvent(new CustomEvent('od:dbsync', { detail: { changed, data: remote } }));
+      if (changed && local && !silent) showUpdatePopup();
+      return remote;
+    } catch (e) {
+      console.warn('[OUIDROP] Synchronisation cloud impossible :', e.message || e);
+      throw e;
+    } finally {
+      _syncPromise = null;
+    }
+  })();
+  // Appel en arrière-plan : on évite l'erreur « unhandled rejection »
+  _syncPromise.catch(() => { });
+  return _syncPromise;
+}
+
+// Popup « données mises à jour » (non bloquant)
+function showUpdatePopup() {
+  if (document.getElementById('odUpdatePopup')) return;
+  const el = document.createElement('div');
+  el.id = 'odUpdatePopup';
+  el.className = 'od-popup';
+  el.setAttribute('role', 'alert');
+  el.innerHTML = `
+    <div class="od-popup-title">Données mises à jour</div>
+    <div class="od-popup-text">La base de codes erreur a été mise à jour depuis le cloud.</div>
+    <div class="od-popup-actions">
+      <button class="btn btn-primary btn-sm" id="odPopupReload">Actualiser l'affichage</button>
+      <button class="btn btn-ghost btn-sm" id="odPopupClose">Plus tard</button>
+    </div>`;
+  document.body.appendChild(el);
+  document.getElementById('odPopupReload').onclick = () => window.location.reload();
+  document.getElementById('odPopupClose').onclick = () => el.remove();
 }
 
 function getCacheAge() {

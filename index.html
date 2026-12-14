@@ -418,7 +418,7 @@
           Actualiser</button>
         <button class="btn btn-ghost btn-sm" id="pwaInstallBtn" onclick="promptPWAInstall()"
           title="Installer l'application" style="display:none;">⬇ Installer</button>
-        <button class="btn btn-ghost btn-sm" onclick="logout()" title="Déconnexion">⏻</button>
+        <button class="btn btn-ghost btn-sm" onclick="logout()" title="Déconnexion" aria-label="Déconnexion"><img src="./assets/icons/logout.png" alt=""></button>
       </div>
     </header>
 
@@ -451,7 +451,7 @@
       <div class="nav-section" style="margin-top: auto; padding-top: 16px;">
         <div class="nav-section-title">Compte</div>
         <button class="nav-item" onclick="logout()">
-          <span class="icon">⏻</span> Déconnexion
+          <span class="icon"><img src="./assets/icons/logout.png"></span> Déconnexion
         </button>
       </div>
     </aside>
@@ -551,6 +551,17 @@
     let db = null;
     let currentTab = 'all';
     let focusedIdx = -1;
+
+    // Synchronisation cloud en arrière-plan terminée → on rafraîchit l'écran
+    window.addEventListener('od:dbsync', e => {
+      updateSyncInfo();
+      if (e.detail.changed) {
+        db = e.detail.data;
+        updateStats();
+        renderLinks();
+        renderHistory();
+      }
+    });
 
     (async function init() {
       try {

@@ -682,6 +682,23 @@ select:focus {
   position: fixed;
 }
 
+/* ── Popup « données mises à jour » ───────────── */
+.od-popup {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  width: min(380px, calc(100vw - 32px)); z-index: 10000;
+  background: var(--blue-deep); border: 1px solid var(--blue-vivid);
+  border-radius: var(--radius); padding: 16px 18px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  animation: slideIn 0.2s ease;
+}
+.od-popup-title {
+  font-family: var(--font-title); font-weight: 700; font-size: 16px;
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--text);
+  margin-bottom: 4px;
+}
+.od-popup-text { font-size: 13px; color: var(--text2); margin-bottom: 12px; }
+.od-popup-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
 /* ── Responsive — large desktop ───────────────── */
 @media (min-width: 1400px) {
   :root {
