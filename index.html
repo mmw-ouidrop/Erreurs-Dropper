@@ -67,9 +67,15 @@
     /* ── Home grid ─────────────────────────── */
     .home-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      /* minmax(0, 1fr) : une colonne ne peut plus être élargie par son contenu
+         (ligne d'historique, lien long…) — c'était la cause du débordement mobile */
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       grid-template-rows: auto auto auto;
       gap: 16px;
+    }
+
+    .home-grid>* {
+      min-width: 0;
     }
 
     .span2 {
@@ -189,7 +195,7 @@
     /* ── Stats row ─────────────────────────── */
     .stats-row {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 12px;
     }
 
@@ -310,6 +316,8 @@
       font-size: 13px;
       font-weight: 600;
       flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .link-item .link-domain {
@@ -377,21 +385,51 @@
       }
 
       .home-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
       }
 
       .stats-row {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
       }
 
       .sync-info {
         display: none;
       }
+
+      .search-hero {
+        padding: 16px;
+      }
+
+      .search-tabs {
+        flex-wrap: wrap;
+      }
+
+      .stat-card {
+        padding: 12px;
+      }
+
+      .stat-val {
+        font-size: 24px;
+      }
     }
 
     @media (max-width: 420px) {
-      .stats-row {
-        grid-template-columns: 1fr 1fr;
+      .search-hero {
+        padding: 14px 12px;
+      }
+
+      .history-ts {
+        display: none;
+      }
+
+      .link-item {
+        padding: 9px 10px;
+      }
+
+      .link-item .link-domain {
+        display: none;
       }
     }
 
@@ -418,7 +456,8 @@
           Actualiser</button>
         <button class="btn btn-ghost btn-sm" id="pwaInstallBtn" onclick="promptPWAInstall()"
           title="Installer l'application" style="display:none;">⬇ Installer</button>
-        <button class="btn btn-ghost btn-sm" onclick="logout()" title="Déconnexion" aria-label="Déconnexion"><img src="./assets/icons/logout.png" alt=""></button>
+        <button class="btn btn-ghost btn-sm" onclick="logout()" title="Déconnexion" aria-label="Déconnexion"><img
+            src="./assets/icons/logout.png" alt=""></button>
       </div>
     </header>
 
