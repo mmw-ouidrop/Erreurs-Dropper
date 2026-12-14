@@ -386,3 +386,16 @@ async function promptPWAInstall() {
     _pwaInstallPrompt = null;
   }
 }
+
+// ─── MISE À JOUR AUTOMATIQUE DU SITE ───────────────────────────────────
+// Quand une nouvelle version du service worker prend le contrôle de la page
+// (= le site a été mis à jour), on recharge UNE fois pour utiliser les
+// nouveaux fichiers. Pas de rechargement à la toute première installation.
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  let _odReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (_odReloaded) return;
+    _odReloaded = true;
+    window.location.reload();
+  });
+}

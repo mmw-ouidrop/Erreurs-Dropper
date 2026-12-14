@@ -5,7 +5,10 @@
  *             Offline fallback sur la page login.html
  */
 
-const CACHE_NAME = 'ouidrop-v2';
+// ⚠ À INCRÉMENTER à chaque déploiement qui modifie un fichier du site :
+// un nouveau nom force la réinstallation du service worker et le
+// rechargement de tous les fichiers (sinon les anciens restent servis).
+const CACHE_NAME = 'ouidrop-v3';
 const OFFLINE_PAGE = './login.html';
 
 // Assets à mettre en cache immédiatement à l'installation
@@ -37,9 +40,13 @@ self.addEventListener('install', event => {
       // On met en cache les assets essentiels, on ignore les erreurs individuelles
       return Promise.allSettled(
         PRECACHE_ASSETS.map(url =>
-          cache.add(url).catch(() => {
-            // Ignore les ressources manquantes (ex: icon-192 si pas encore généré)
-          })
+          // cache: 'reload' = on ignore le cache HTTP de GitHub Pages (10 min)
+          // pour être sûr de stocker la toute dernière version du fichier.
+          fetch(url, { cache: 'reload' })
+            .then(resp => (resp && resp.ok) ? cache.put(url, resp) : null)
+            .catch(() => {
+              // Ignore les ressources manquantes
+            })
         )
       );
     }).then(() => self.skipWaiting())
@@ -97,7 +104,9 @@ self.addEventListener('fetch', event => {
     caches.match(request).then(cached => {
       if (cached) {
         // En background, on met à jour le cache (stale-while-revalidate)
-        fetch(request).then(response => {
+        // cache: 'no-cache' = revalide auprès du serveur (ETag, réponse 304 légère)
+        // au lieu de relire le cache HTTP, qui peut renvoyer une ancienne copie.
+        fetch(request, { cache: 'no-cache' }).then(response => {
           if (response && response.status === 200) {
             caches.open(CACHE_NAME).then(cache => cache.put(request, response));
           }
